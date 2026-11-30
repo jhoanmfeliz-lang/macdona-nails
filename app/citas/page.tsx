@@ -21,9 +21,9 @@ export type CitaFirestore = {
 
 const STORAGE_AUTH_KEY = "macdona_citas_sesion_activa";
 const USUARIO_PERMITIDO =
-  process.env.NEXT_PUBLIC_CITAS_USER || "admin@macdonanails.com";
+  process.env.NEXT_PUBLIC_CITAS_USER || "macdona nails";
 const CLAVE_PERMITIDA =
-  process.env.NEXT_PUBLIC_CITAS_PASS || "Macdona2026!";
+  process.env.NEXT_PUBLIC_CITAS_PASS || "nails2026";
 
 function normalizarTelefonoRD(tel: string): string {
   const soloDigitos = (tel || "").replace(/\D/g, "");
@@ -268,7 +268,7 @@ export default function CitaPage() {
                   htmlFor="usuario-citas"
                   className="block text-xs font-medium text-neutral-700"
                 >
-                  Usuario o correo
+                  Usuario
                 </label>
                 <input
                   id="usuario-citas"
@@ -276,7 +276,7 @@ export default function CitaPage() {
                   required
                   value={usuarioInput}
                   onChange={(e) => setUsuarioInput(e.target.value)}
-                  placeholder="Ingresa tu usuario"
+                  placeholder="macdona nails"
                   className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-sm text-neutral-800 placeholder:text-neutral-400 outline-none transition focus:border-neutral-400 focus:bg-white"
                 />
               </div>
@@ -294,7 +294,7 @@ export default function CitaPage() {
                   required
                   value={claveInput}
                   onChange={(e) => setClaveInput(e.target.value)}
-                  placeholder="Ingresa tu contraseña"
+                  placeholder="•••••••••"
                   className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-sm text-neutral-800 placeholder:text-neutral-400 outline-none transition focus:border-neutral-400 focus:bg-white"
                 />
               </div>
