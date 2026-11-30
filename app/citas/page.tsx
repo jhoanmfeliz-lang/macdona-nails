@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   collection,
   doc,
@@ -44,30 +43,6 @@ function construirMensajeWhatsApp(cita: CitaFirestore): string {
   }
 
   return `Hola ${cita.nombre}, te escribimos de *Macdona Nails* respecto a tu solicitud de *${cita.servicio}* para el *${cita.fecha}* a las *${cita.hora}*.`;
-}
-
-function LogoNegocio() {
-  const [logoError, setLogoError] = useState(false);
-
-  if (logoError) {
-    return (
-      <div
-        aria-label="Logo Macdona Nails"
-        className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-neutral-300 bg-neutral-900 font-serif text-base font-bold tracking-wider text-white shadow-sm"
-      >
-        MN
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src="/logo.png"
-      alt="Logo Macdona Nails"
-      onError={() => setLogoError(true)}
-      className="mx-auto h-16 w-16 rounded-full border border-neutral-200 bg-white object-cover shadow-sm"
-    />
-  );
 }
 
 export default function CitaPage() {
@@ -160,7 +135,7 @@ export default function CitaPage() {
     }
   };
 
-  const manejarCerrarSesion = () => {
+  const manejarSalir = () => {
     setAutenticado(false);
     setCitas([]);
     setClaveInput("");
@@ -255,8 +230,7 @@ export default function CitaPage() {
     return (
       <main className="min-h-screen bg-neutral-50 px-4 py-12 text-neutral-800">
         <div className="mx-auto max-w-md text-center">
-          <LogoNegocio />
-          <p className="mt-4 text-sm text-neutral-400">Verificando acceso...</p>
+          <p className="text-sm text-neutral-400">Verificando acceso...</p>
         </div>
       </main>
     );
@@ -267,34 +241,25 @@ export default function CitaPage() {
       <main className="min-h-screen bg-neutral-50 px-4 py-12 text-neutral-800">
         <div className="mx-auto max-w-md">
           <div className="text-center">
-            <LogoNegocio />
-            <p className="mt-3 text-xs uppercase tracking-widest text-neutral-400">
+            <p className="text-xs uppercase tracking-widest text-neutral-400">
               BELLEZA · CUIDADO · ESTILO
             </p>
             <h1 className="mt-2 font-serif text-4xl font-bold text-neutral-900">
               Macdona Nails
             </h1>
             <p className="mt-2 text-sm italic text-neutral-500">
-              Tus uñas, nuestra pasión · Acceso restringido a citas
+              Tus uñas, nuestra pasión · Acceso a citas
             </p>
           </div>
 
           <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
-              <div>
-                <h2 className="font-serif text-xl text-neutral-900">
-                  Credenciales de acceso
-                </h2>
-                <p className="mt-0.5 text-xs text-neutral-500">
-                  Debes iniciar sesión para entrar a citas.
-                </p>
-              </div>
-              <Link
-                href="/"
-                className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
-              >
-                Inicio
-              </Link>
+            <div className="border-b border-neutral-100 pb-4">
+              <h2 className="font-serif text-xl text-neutral-900">
+                Credenciales de acceso
+              </h2>
+              <p className="mt-0.5 text-xs text-neutral-500">
+                Ingresa tus credenciales para entrar a citas.
+              </p>
             </div>
 
             <form onSubmit={manejarInicioSesion} className="mt-5 space-y-4">
@@ -356,10 +321,9 @@ export default function CitaPage() {
   return (
     <main className="min-h-screen bg-neutral-50 px-4 py-12 text-neutral-800">
       <div className="mx-auto max-w-5xl">
-        {/* Encabezado con logo y estilo del catálogo */}
+        {/* Encabezado estilo catálogo */}
         <div className="text-center">
-          <LogoNegocio />
-          <p className="mt-3 text-xs uppercase tracking-widest text-neutral-400">
+          <p className="text-xs uppercase tracking-widest text-neutral-400">
             BELLEZA · CUIDADO · ESTILO
           </p>
           <h1 className="mt-2 font-serif text-4xl font-bold text-neutral-900 sm:text-5xl">
@@ -383,13 +347,6 @@ export default function CitaPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/"
-                className="rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
-              >
-                Inicio
-              </Link>
-
               <button
                 type="button"
                 onClick={() => setVista("pendientes")}
@@ -425,10 +382,10 @@ export default function CitaPage() {
 
               <button
                 type="button"
-                onClick={manejarCerrarSesion}
+                onClick={manejarSalir}
                 className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700 transition-colors hover:bg-red-100"
               >
-                Cerrar sesión
+                Salir
               </button>
             </div>
           </div>
