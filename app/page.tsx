@@ -1,12 +1,29 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  query,
+  where,
+} from 'firebase/firestore';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN!,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET!,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID!,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID!,
+};
+
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const db = getFirestore(app);
 
 const TELEFONO_SALON_WHATSAPP = '8298283763';
 
@@ -161,20 +178,33 @@ export default function CatalogoPage() {
       }
 
       setCargandoDisponibilidad(true);
-      const { data, error: availError } = await supabase
-        .from('appointments')
-        .select('start_time, end_time, status')
-        .eq('appointment_date', fecha);
-
-      setCargandoDisponibilidad(false);
-
-      if (!availError && data) {
-        const activas = data.filter(
-          (c) => (c.status || '').toLowerCase() !== 'cancelada' && (c.status || '').toLowerCase() !== 'cancelled'
+      try {
+        const q = query(
+          collection(db, 'appointments'),
+          where('appointment_date', '==', fecha)
         );
-        setCitasOcupadas(activas);
-      } else {
+        const querySnapshot = await getDocs(q);
+        const data: CitaOcupada[] = [];
+
+        querySnapshot.forEach((docSnap) => {
+          const docData = docSnap.data();
+          const statusLower = (docData.status || '').toLowerCase();
+          if (statusLower !== 'cancelada' && statusLower !== 'cancelled') {
+            data.push({
+              start_time: docData.start_time,
+              end_time: docData.end_time || null,
+              status: docData.status || null,
+            });
+          }
+        });
+
+        setCitasOcupadas(data);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error('Error al cargar disponibilidad:', msg);
         setCitasOcupadas([]);
+      } finally {
+        setCargandoDisponibilidad(false);
       }
     };
 
@@ -229,8 +259,19 @@ export default function CatalogoPage() {
         ? `${String((hh + 1) % 24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
         : hora;
 
-    const { error: dbError } = await supabase.from('appointments').insert([
-      {
+    const docId = `${fecha}_${hora.replace(':', '-')}`;
+    const docRef = doc(db, 'appointments', docId);
+
+    try {
+      const docSnap = await getDoc(docRef);
+
+      if (docSnap.exists()) {
+        setEnviando(false);
+        setError('Ese día y hora ya están ocupados. Elige otro horario.');
+        return;
+      }
+
+      await setDoc(docRef, {
         client_name: nombre.trim(),
         phone: telefonoLimpio,
         client_phone: telefonoLimpio,
@@ -239,18 +280,11 @@ export default function CatalogoPage() {
         start_time: hora,
         end_time: horaFin,
         status: 'Pendiente',
-      },
-    ]);
+        created_at: new Date().toISOString(),
+      });
 
-    setEnviando(false);
+      setEnviando(false);
 
-    if (dbError) {
-      if (dbError.code === '23505') {
-        setError('Ese día y hora ya están ocupados. Elige otro horario.');
-      } else {
-        setError(`No se pudo enviar la cita: ${dbError.message}`);
-      }
-    } else {
       const textoWA = encodeURIComponent(
         `Hola Macdona Nails, acabo de solicitar una cita desde la web.\n\n` +
           `Cliente: ${nombre.trim()}\n` +
@@ -262,6 +296,10 @@ export default function CatalogoPage() {
       );
       setUrlWhatsApp(`https://wa.me/1${TELEFONO_SALON_WHATSAPP}?text=${textoWA}`);
       setMensajeExito(true);
+    } catch (err: unknown) {
+      setEnviando(false);
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`No se pudo enviar la cita: ${msg}`);
     }
   };
 
@@ -275,24 +313,39 @@ export default function CatalogoPage() {
 
     const busqueda = telefonoConsulta.trim();
 
-    const { data, error: queryError } = await supabase
-      .from('appointments')
-      .select('id, client_name, service_name, appointment_date, start_time, status')
-      .or(`phone.eq.${busqueda},client_phone.eq.${busqueda}`)
-      .order('appointment_date', { ascending: false });
+    try {
+      const q = query(
+        collection(db, 'appointments'),
+        where('phone', '==', busqueda)
+      );
+      const querySnapshot = await getDocs(q);
+      const data: CitaEncontrada[] = [];
 
-    setBuscandoCitas(false);
+      querySnapshot.forEach((docSnap) => {
+        const docData = docSnap.data();
+        data.push({
+          id: docSnap.id,
+          client_name: docData.client_name || '',
+          service_name: docData.service_name || '',
+          appointment_date: docData.appointment_date || '',
+          start_time: docData.start_time || '',
+          status: docData.status || '',
+        });
+      });
 
-    if (queryError) {
-      setErrorConsulta('Error al consultar las citas. Inténtalo más tarde.');
-    } else {
-      setCitasEncontradas(data || []);
+      data.sort((a, b) => (b.appointment_date > a.appointment_date ? 1 : -1));
+
+      setBuscandoCitas(false);
+      setCitasEncontradas(data);
+    } catch (err: unknown) {
+      setBuscandoCitas(false);
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorConsulta(`Error al consultar las citas: ${msg}`);
     }
   };
 
   return (
     <main className="min-h-screen bg-[#0c0d10] text-[#f3f4f6] pb-24 antialiased">
-      {/* Encabezado */}
       <header className="bg-[#0c0d10]/95 backdrop-blur-md border-b border-white/10 sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -320,7 +373,6 @@ export default function CatalogoPage() {
         </div>
       </header>
 
-      {/* Cabecera editorial */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-9 border-b border-white/10">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
@@ -348,7 +400,6 @@ export default function CatalogoPage() {
         </div>
       </section>
 
-      {/* Grid de servicios */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-9">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {SERVICIOS.map((servicio) => (
@@ -393,7 +444,6 @@ export default function CatalogoPage() {
         </div>
       </section>
 
-      {/* Modal Agendar Cita */}
       {servicioSeleccionado && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-[#13151a] text-zinc-100 rounded-xl max-w-md w-full p-6 border border-white/15 shadow-2xl relative max-h-[90vh] overflow-y-auto">
@@ -520,7 +570,6 @@ export default function CatalogoPage() {
                     </div>
                   </div>
 
-                  {/* Espacios disponibles para la fecha elegida */}
                   <div className="pt-1">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[11px] font-medium text-zinc-300">
@@ -588,7 +637,6 @@ export default function CatalogoPage() {
         </div>
       )}
 
-      {/* Modal Consulta de Estado de Citas */}
       {modalConsultaAbierto && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-[#13151a] text-zinc-100 rounded-xl max-w-md w-full p-6 border border-white/15 shadow-2xl relative">
