@@ -1,340 +1,346 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useCallback } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  collection,
+  doc,
+  getDocs,
+  updateDoc,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase"; // Ajusta esta ruta si tu firebase está en otra carpeta
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+export type CitaFirestore = {
+  id: string;
+  nombre: string;
+  telefono: string;
+  servicio: string;
+  fecha: string;
+  hora: string;
+  estado: string;
+};
 
-interface AppointmentRecord {
-  id: string | number;
-  appointment_date?: string;
-  start_time?: string;
-  status?: string;
-  [key: string]: unknown;
+function normalizarTelefonoRD(tel: string): string {
+  const soloDigitos = (tel || "").replace(/\D/g, "");
+  if (soloDigitos.length === 10) return `1${soloDigitos}`;
+  return soloDigitos;
 }
 
-export default function AdminCitasPage() {
-  const [usuario, setUsuario] = useState('');
-  const [clave, setClave] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [error, setError] = useState('');
+function construirMensajeWhatsApp(cita: CitaFirestore): string {
+  const estadoLower = (cita.estado || "").toLowerCase();
 
-  const [citas, setCitas] = useState<AppointmentRecord[]>([]);
-  const [loadingCitas, setLoadingCitas] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | number | null>(null);
-  const [panelError, setPanelError] = useState('');
-
-  const cargarCitas = useCallback(async () => {
-    setLoadingCitas(true);
-    setPanelError('');
-
-    const { data, error: fetchError } = await supabase
-      .from('appointments')
-      .select('*')
-      .order('appointment_date', { ascending: true })
-      .order('start_time', { ascending: true });
-
-    if (fetchError) {
-      setPanelError(`No se pudieron cargar las citas: ${fetchError.message}`);
-      setCitas([]);
-    } else {
-      setCitas(data || []);
-    }
-
-    setLoadingCitas(false);
-  }, []);
-
-  useEffect(() => {
-    const session = localStorage.getItem('macdona_admin_session');
-    if (session === 'true') {
-      setIsAuthenticated(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      cargarCitas();
-    }
-  }, [isAuthenticated, cargarCitas]);
-
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const userClean = usuario.trim().toLowerCase();
-    const validPin = process.env.NEXT_PUBLIC_ADMIN_PIN || '1234';
-
-    if (
-      (userClean === 'macdona nails' || userClean === 'mcdonalds night') &&
-      clave === validPin
-    ) {
-      setIsAuthenticated(true);
-      localStorage.setItem('macdona_admin_session', 'true');
-      setError('');
-    } else {
-      setError('Usuario o contraseña incorrectos');
-    }
-  };
-
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    localStorage.removeItem('macdona_admin_session');
-  };
-
-  const actualizarEstado = async (id: string | number, nuevoEstado: string) => {
-    setUpdatingId(id);
-    setPanelError('');
-
-    const { error: updateError } = await supabase
-      .from('appointments')
-      .update({ status: nuevoEstado })
-      .eq('id', id);
-
-    if (updateError) {
-      setPanelError(`Error al actualizar estado: ${updateError.message}`);
-    } else {
-      setCitas((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: nuevoEstado } : item))
-      );
-    }
-
-    setUpdatingId(null);
-  };
-
-  const getClienteNombre = (cita: AppointmentRecord) => {
-    const candidates = [
-      cita.client_name,
-      cita.customer_name,
-      cita.full_name,
-      cita.name,
-      cita.cliente,
-    ];
-    const found = candidates.find((v) => typeof v === 'string' && v.trim().length > 0);
-    return (found as string) || 'Clienta';
-  };
-
-  const getServicioNombre = (cita: AppointmentRecord) => {
-    const candidates = [
-      cita.service_name,
-      cita.service,
-      cita.servicio,
-      cita.treatment,
-    ];
-    const found = candidates.find((v) => typeof v === 'string' && v.trim().length > 0);
-    return (found as string) || 'Servicio de uñas';
-  };
-
-  const getTelefonoLimpio = (cita: AppointmentRecord) => {
-    const candidates = [
-      cita.phone,
-      cita.whatsapp,
-      cita.client_phone,
-      cita.customer_phone,
-      cita.telefono,
-    ];
-    const found = candidates.find((v) => typeof v === 'string' && v.trim().length > 0);
-    if (!found) return '';
-    return (found as string).replace(/\D/g, '');
-  };
-
-  const construirLinkWhatsApp = (cita: AppointmentRecord) => {
-    const phoneDigits = getTelefonoLimpio(cita);
-    if (!phoneDigits) return null;
-
-    const cliente = getClienteNombre(cita);
-    const fecha = cita.appointment_date || 'la fecha solicitada';
-    const hora = cita.start_time || 'la hora solicitada';
-    const servicio = getServicioNombre(cita);
-
-    const mensaje = `Hola ${cliente}, te escribimos de Macdona Nails 💅 sobre tu cita de ${servicio} el ${fecha} a las ${hora}.`;
-    return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(mensaje)}`;
-  };
-
-  if (!isAuthenticated) {
-    return (
-      <main className="min-h-screen bg-[#0f111a] flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full border border-gray-100 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="w-24 h-24 rounded-full bg-pink-50 border border-pink-200 flex items-center justify-center p-2 shadow-inner">
-              <span className="text-4xl">💅</span>
-            </div>
-          </div>
-
-          <h1 className="text-2xl font-bold tracking-tight text-[#801b48] uppercase mb-1">
-            MACDONA NAILS
-          </h1>
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-6">
-            SISTEMA DE GESTIÓN Y CITAS
-          </p>
-
-          <form onSubmit={handleLogin} className="space-y-4 text-left">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Usuario
-              </label>
-              <input
-                type="text"
-                placeholder="Ingrese su usuario"
-                value={usuario}
-                onChange={(e) => setUsuario(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Contraseña
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Ingrese su contraseña"
-                  value={clave}
-                  onChange={(e) => setClave(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs font-medium"
-                >
-                  {showPassword ? 'Ocultar' : 'Ver'}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <p className="text-xs text-red-500 font-medium text-center">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full py-3 bg-[#c92a68] hover:bg-[#b02259] text-white font-semibold text-sm rounded-lg shadow-md transition-colors duration-150"
-            >
-              Iniciar Sesión
-            </button>
-          </form>
-
-          <p className="text-[11px] text-gray-400 mt-6">
-            Sistema Administrativo v1.0
-          </p>
-        </div>
-      </main>
-    );
+  if (estadoLower.includes("confirm") || estadoLower.includes("aprob")) {
+    return `¡Hola ${cita.nombre}! Te saludamos de *Macdona Nails*. Tu cita de *${cita.servicio}* para el *${cita.fecha}* a las *${cita.hora}* ha sido *CONFIRMADA*. ¡Te esperamos!`;
   }
 
+  if (estadoLower.includes("cancel")) {
+    return `Hola ${cita.nombre}, te escribimos de *Macdona Nails*. Lamentamos informarte que tu cita de *${cita.servicio}* para el *${cita.fecha}* a las *${cita.hora}* fue *CANCELADA*. Si deseas reprogramar, escríbenos por aquí.`;
+  }
+
+  return `Hola ${cita.nombre}, te escribimos de *Macdona Nails* respecto a tu solicitud de *${cita.servicio}* para el *${cita.fecha}* a las *${cita.hora}*.`;
+}
+
+export default function CitaPage() {
+  const [citas, setCitas] = useState<CitaFirestore[]>([]);
+  const [cargando, setCargando] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [vista, setVista] = useState<"pendientes" | "gestionadas">("pendientes");
+  const [busqueda, setBusqueda] = useState<string>("");
+  const [procesandoId, setProcesandoId] = useState<string | null>(null);
+
+  const cargarCitas = useCallback(async () => {
+    try {
+      setCargando(true);
+      setErrorMsg(null);
+      const snapshot = await getDocs(collection(db, "appointments"));
+
+      const lista: CitaFirestore[] = snapshot.docs.map((item) => {
+        const data = item.data();
+        return {
+          id: item.id,
+          nombre: data.nombre || data.cliente || "Sin nombre",
+          telefono: data.telefono || data.phone || "",
+          servicio: data.servicio || data.service || "Servicio de uñas",
+          fecha: data.fecha || data.date || "",
+          hora: data.hora || data.time || "",
+          estado: data.estado || data.status || "Pendiente",
+        };
+      });
+
+      lista.sort((a, b) => {
+        const keyA = `${a.fecha || ""} ${a.hora || ""}`;
+        const keyB = `${b.fecha || ""} ${b.hora || ""}`;
+        return keyA.localeCompare(keyB);
+      });
+
+      setCitas(lista);
+    } catch (err) {
+      console.error("Error cargando citas:", err);
+      setErrorMsg("No se pudieron cargar las citas desde Firestore.");
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarCitas();
+  }, [cargarCitas]);
+
+  const esGestionada = (estado: string) => {
+    const s = (estado || "").toLowerCase();
+    return s.includes("confirm") || s.includes("aprob") || s.includes("cancel");
+  };
+
+  const totalPendientes = useMemo(
+    () => citas.filter((c) => !esGestionada(c.estado)).length,
+    [citas]
+  );
+
+  const totalGestionadas = useMemo(
+    () => citas.filter((c) => esGestionada(c.estado)).length,
+    [citas]
+  );
+
+  const citasFiltradas = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+
+    return citas.filter((cita) => {
+      const coincideVista =
+        vista === "gestionadas" ? esGestionada(cita.estado) : !esGestionada(cita.estado);
+
+      if (!coincideVista) return false;
+      if (!q) return true;
+
+      return (
+        (cita.nombre || "").toLowerCase().includes(q) ||
+        (cita.telefono || "").toLowerCase().includes(q) ||
+        (cita.servicio || "").toLowerCase().includes(q) ||
+        (cita.fecha || "").toLowerCase().includes(q)
+      );
+    });
+  }, [citas, vista, busqueda]);
+
+  const cambiarEstadoCita = async (
+    cita: CitaFirestore,
+    nuevoEstado: "Confirmada" | "Cancelada"
+  ) => {
+    try {
+      setProcesandoId(cita.id);
+      setErrorMsg(null);
+      const refDoc = doc(db, "appointments", cita.id);
+      await updateDoc(refDoc, { estado: nuevoEstado });
+
+      setCitas((prev) =>
+        prev.map((item) =>
+          item.id === cita.id ? { ...item, estado: nuevoEstado } : item
+        )
+      );
+    } catch (err) {
+      console.error("Error actualizando estado:", err);
+      setErrorMsg("No se pudo actualizar el estado de la cita.");
+    } finally {
+      setProcesandoId(null);
+    }
+  };
+
+  const abrirWhatsApp = (cita: CitaFirestore) => {
+    const numero = normalizarTelefonoRD(cita.telefono);
+    const texto = encodeURIComponent(construirMensajeWhatsApp(cita));
+    const url = numero
+      ? `https://wa.me/${numero}?text=${texto}`
+      : `https://wa.me/?text=${texto}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const badgeEstado = (estado: string) => {
+    const s = (estado || "").toLowerCase();
+    if (s.includes("confirm") || s.includes("aprob")) {
+      return "bg-emerald-50 text-emerald-700 border border-emerald-200";
+    }
+    if (s.includes("cancel")) {
+      return "bg-rose-50 text-rose-700 border border-rose-200";
+    }
+    return "bg-amber-50 text-amber-700 border border-amber-200";
+  };
+
   return (
-    <main className="min-h-screen bg-gray-50 p-4 sm:p-6 max-w-6xl mx-auto">
-      <div className="flex flex-wrap justify-between items-center gap-3 mb-6 bg-white p-4 rounded-xl shadow-sm border border-gray-200">
-        <div>
-          <h1 className="text-xl font-bold text-gray-800">Panel de Citas - Macdona Nails</h1>
-          <p className="text-xs text-gray-500">Sesión activa para encargada</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={cargarCitas}
-            className="px-3.5 py-2 text-xs font-semibold bg-pink-50 hover:bg-pink-100 text-[#801b48] rounded-lg border border-pink-200 transition-colors"
-          >
-            Actualizar
-          </button>
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 text-xs font-medium bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-          >
-            Cerrar Sesión
-          </button>
-        </div>
-      </div>
+    <main className="min-h-screen bg-slate-50/70">
+      <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6">
+        {/* Cabecera principal */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                Panel de Citas - Macdona Nails
+              </h1>
+              <span className="rounded-full border border-pink-200 bg-pink-50 px-2.5 py-0.5 text-xs font-semibold text-pink-700">
+                {vista === "pendientes" ? "Pendientes" : "Aprobadas / Canceladas"}
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-slate-500">
+              Gestión de agenda ·{" "}
+              <span className="font-semibold text-slate-800">{totalPendientes}</span>{" "}
+              pendientes ·{" "}
+              <span className="font-semibold text-slate-800">{totalGestionadas}</span>{" "}
+              aprobadas o canceladas
+            </p>
+          </div>
 
-      {panelError && (
-        <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
-          {panelError}
-        </div>
-      )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                setVista((prev) =>
+                  prev === "pendientes" ? "gestionadas" : "pendientes"
+                )
+              }
+              className="inline-flex items-center justify-center rounded-xl border border-pink-200 bg-pink-50 px-4 py-2 text-sm font-semibold text-pink-700 transition hover:bg-pink-100"
+            >
+              {vista === "pendientes"
+                ? `Aprobadas / Canceladas (${totalGestionadas})`
+                : `Ver Pendientes (${totalPendientes})`}
+            </button>
 
-      {loadingCitas ? (
-        <div className="bg-white rounded-xl p-8 text-center text-sm text-gray-500 border border-gray-200">
-          Cargando citas desde Supabase...
+            <button
+              type="button"
+              onClick={cargarCitas}
+              disabled={cargando}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              {cargando ? "Actualizando..." : "Actualizar"}
+            </button>
+          </div>
         </div>
-      ) : citas.length === 0 ? (
-        <div className="bg-white rounded-xl p-8 text-center text-sm text-gray-500 border border-gray-200">
-          No hay citas registradas todavía.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {citas.map((cita) => {
-            const estadoActual = cita.status || 'Pendiente';
-            const waLink = construirLinkWhatsApp(cita);
 
-            return (
-              <div
-                key={String(cita.id)}
-                className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm flex flex-col justify-between gap-4"
-              >
-                <div className="flex items-start justify-between gap-2">
+        {/* Buscador y contador */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <input
+            type="text"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre, teléfono, servicio o fecha..."
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 shadow-2xs outline-none transition focus:border-pink-400 focus:ring-2 focus:ring-pink-100 sm:max-w-sm"
+          />
+          <p className="text-xs font-medium text-slate-500">
+            Mostrando {citasFiltradas.length}{" "}
+            {citasFiltradas.length === 1 ? "cita" : "citas"}
+          </p>
+        </div>
+
+        {errorMsg && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Listado de citas */}
+        {cargando ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            Cargando citas...
+          </div>
+        ) : citasFiltradas.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <p className="text-base font-semibold text-slate-700">
+              {vista === "pendientes"
+                ? "No hay citas pendientes por ahora"
+                : "No hay citas aprobadas o canceladas en este filtro"}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              {vista === "pendientes"
+                ? "Cuando confirmes o canceles una cita, se moverá automáticamente a Aprobadas / Canceladas."
+                : "Aquí verás todas las citas que ya fueron confirmadas o canceladas."}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {citasFiltradas.map((cita) => {
+              const estaOcupada = procesandoId === cita.id;
+
+              return (
+                <article
+                  key={cita.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs transition hover:border-slate-300 hover:shadow-sm"
+                >
                   <div>
-                    <h2 className="text-base font-bold text-gray-800">
-                      {getClienteNombre(cita)}
-                    </h2>
-                    <p className="text-xs text-gray-600 mt-0.5">
-                      {getServicioNombre(cita)}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Fecha: <span className="font-medium text-gray-700">{cita.appointment_date || '-'}</span> · Hora:{' '}
-                      <span className="font-medium text-gray-700">{cita.start_time || '-'}</span>
-                    </p>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900">
+                          {cita.nombre}
+                        </h2>
+                        <p className="mt-0.5 text-sm font-medium text-pink-700">
+                          {cita.servicio}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${badgeEstado(
+                          cita.estado
+                        )}`}
+                      >
+                        {cita.estado || "Pendiente"}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                      <span>
+                        <strong className="font-semibold text-slate-800">
+                          Fecha:
+                        </strong>{" "}
+                        {cita.fecha}
+                      </span>
+                      <span className="text-slate-300">•</span>
+                      <span>
+                        <strong className="font-semibold text-slate-800">
+                          Hora:
+                        </strong>{" "}
+                        {cita.hora}
+                      </span>
+                      {cita.telefono && (
+                        <>
+                          <span className="text-slate-300">•</span>
+                          <span>
+                            <strong className="font-semibold text-slate-800">
+                              Tel:
+                            </strong>{" "}
+                            {cita.telefono}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                      estadoActual === 'Confirmada'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : estadoActual === 'Cancelada'
-                        ? 'bg-red-100 text-red-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {estadoActual}
-                  </span>
-                </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={estaOcupada}
+                      onClick={() => cambiarEstadoCita(cita, "Confirmada")}
+                      className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {estaOcupada ? "Guardando..." : "Confirmar"}
+                    </button>
 
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
-                  <button
-                    disabled={updatingId === cita.id}
-                    onClick={() => actualizarEstado(cita.id, 'Confirmada')}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
-                  >
-                    Confirmar
-                  </button>
-                  <button
-                    disabled={updatingId === cita.id}
-                    onClick={() => actualizarEstado(cita.id, 'Cancelada')}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 disabled:opacity-50"
-                  >
-                    Cancelar
-                  </button>
-                  {waLink && (
-                    <a
-                      href={waLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-auto px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#c92a68] hover:bg-[#b02259] text-white"
+                    <button
+                      type="button"
+                      disabled={estaOcupada}
+                      onClick={() => cambiarEstadoCita(cita, "Cancelada")}
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => abrirWhatsApp(cita)}
+                      className="ml-auto rounded-xl bg-pink-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-pink-700"
                     >
                       WhatsApp
-                    </a>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </main>
   );
 }
