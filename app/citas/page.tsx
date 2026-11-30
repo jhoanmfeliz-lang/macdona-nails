@@ -7,7 +7,7 @@ import {
   getDocs,
   updateDoc,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase"; // Ajusta esta ruta si tu firebase está en otra carpeta
+import { db } from "../../lib/firebase";
 
 export type CitaFirestore = {
   id: string;
@@ -43,7 +43,7 @@ export default function CitaPage() {
   const [citas, setCitas] = useState<CitaFirestore[]>([]);
   const [cargando, setCargando] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [vista, setVista] = useState<"pendientes" | "gestionadas">("pendientes");
+  const [vista, setVista] = useState<"pendientes" | "historial">("pendientes");
   const [busqueda, setBusqueda] = useState<string>("");
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
 
@@ -95,7 +95,7 @@ export default function CitaPage() {
     [citas]
   );
 
-  const totalGestionadas = useMemo(
+  const totalHistorial = useMemo(
     () => citas.filter((c) => esGestionada(c.estado)).length,
     [citas]
   );
@@ -105,7 +105,7 @@ export default function CitaPage() {
 
     return citas.filter((cita) => {
       const coincideVista =
-        vista === "gestionadas" ? esGestionada(cita.estado) : !esGestionada(cita.estado);
+        vista === "historial" ? esGestionada(cita.estado) : !esGestionada(cita.estado);
 
       if (!coincideVista) return false;
       if (!q) return true;
@@ -163,184 +163,198 @@ export default function CitaPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50/70">
-      <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6">
-        {/* Cabecera principal */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                Panel de Citas - Macdona Nails
-              </h1>
-              <span className="rounded-full border border-pink-200 bg-pink-50 px-2.5 py-0.5 text-xs font-semibold text-pink-700">
-                {vista === "pendientes" ? "Pendientes" : "Aprobadas / Canceladas"}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-slate-500">
-              Gestión de agenda ·{" "}
-              <span className="font-semibold text-slate-800">{totalPendientes}</span>{" "}
-              pendientes ·{" "}
-              <span className="font-semibold text-slate-800">{totalGestionadas}</span>{" "}
-              aprobadas o canceladas
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() =>
-                setVista((prev) =>
-                  prev === "pendientes" ? "gestionadas" : "pendientes"
-                )
-              }
-              className="inline-flex items-center justify-center rounded-xl border border-pink-200 bg-pink-50 px-4 py-2 text-sm font-semibold text-pink-700 transition hover:bg-pink-100"
-            >
-              {vista === "pendientes"
-                ? `Aprobadas / Canceladas (${totalGestionadas})`
-                : `Ver Pendientes (${totalPendientes})`}
-            </button>
-
-            <button
-              type="button"
-              onClick={cargarCitas}
-              disabled={cargando}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              {cargando ? "Actualizando..." : "Actualizar"}
-            </button>
-          </div>
-        </div>
-
-        {/* Buscador y contador */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre, teléfono, servicio o fecha..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 shadow-2xs outline-none transition focus:border-pink-400 focus:ring-2 focus:ring-pink-100 sm:max-w-sm"
-          />
-          <p className="text-xs font-medium text-slate-500">
-            Mostrando {citasFiltradas.length}{" "}
-            {citasFiltradas.length === 1 ? "cita" : "citas"}
+    <main className="min-h-screen bg-neutral-50 px-4 py-12 text-neutral-800">
+      <div className="mx-auto max-w-5xl">
+        {/* Encabezado estilo catálogo */}
+        <div className="text-center">
+          <p className="text-xs uppercase tracking-widest text-neutral-400">
+            BELLEZA · CUIDADO · ESTILO
+          </p>
+          <h1 className="mt-2 font-serif text-4xl font-bold text-neutral-900 sm:text-5xl">
+            Macdona Nails
+          </h1>
+          <p className="mt-2 text-sm italic text-neutral-500">
+            Tus uñas, nuestra pasión · Panel de Citas
           </p>
         </div>
 
-        {errorMsg && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-            {errorMsg}
+        {/* Barra de navegación y acciones */}
+        <section className="mt-10 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="text-left">
+              <h2 className="font-serif text-2xl text-neutral-800">
+                {vista === "pendientes" ? "Citas Pendientes" : "Historial de Citas"}
+              </h2>
+              <p className="mt-1 text-xs text-neutral-500">
+                {totalPendientes} pendientes · {totalHistorial} en historial
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVista("pendientes")}
+                className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
+                  vista === "pendientes"
+                    ? "bg-neutral-900 text-white"
+                    : "border border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100"
+                }`}
+              >
+                Pendientes ({totalPendientes})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setVista("historial")}
+                className={`rounded-lg px-4 py-2 text-xs font-medium transition-colors ${
+                  vista === "historial"
+                    ? "bg-neutral-900 text-white"
+                    : "border border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100"
+                }`}
+              >
+                Historial ({totalHistorial})
+              </button>
+
+              <button
+                type="button"
+                onClick={cargarCitas}
+                disabled={cargando}
+                className="rounded-lg border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 disabled:opacity-50"
+              >
+                {cargando ? "Actualizando..." : "Actualizar"}
+              </button>
+            </div>
           </div>
+
+          {/* Buscador */}
+          <div className="mt-4 flex flex-col gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por clienta, servicio, fecha o teléfono..."
+              className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs text-neutral-800 placeholder:text-neutral-400 outline-none transition focus:border-neutral-400 focus:bg-white sm:max-w-sm"
+            />
+            <span className="text-xs text-neutral-400">
+              {citasFiltradas.length}{" "}
+              {citasFiltradas.length === 1 ? "resultado" : "resultados"}
+            </span>
+          </div>
+        </section>
+
+        {errorMsg && (
+          <p className="mt-6 text-center text-sm font-medium text-red-500">
+            {errorMsg}
+          </p>
         )}
 
         {/* Listado de citas */}
-        {cargando ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-            Cargando citas...
-          </div>
-        ) : citasFiltradas.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-            <p className="text-base font-semibold text-slate-700">
-              {vista === "pendientes"
-                ? "No hay citas pendientes por ahora"
-                : "No hay citas aprobadas o canceladas en este filtro"}
+        <section className="mt-8">
+          {cargando ? (
+            <p className="mt-6 text-center text-sm text-neutral-400">
+              Cargando citas...
             </p>
-            <p className="mt-1 text-sm text-slate-500">
-              {vista === "pendientes"
-                ? "Cuando confirmes o canceles una cita, se moverá automáticamente a Aprobadas / Canceladas."
-                : "Aquí verás todas las citas que ya fueron confirmadas o canceladas."}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {citasFiltradas.map((cita) => {
-              const estaOcupada = procesandoId === cita.id;
+          ) : citasFiltradas.length === 0 ? (
+            <div className="rounded-xl border border-neutral-200 bg-white p-10 text-center shadow-sm">
+              <p className="text-sm font-medium text-neutral-700">
+                {vista === "pendientes"
+                  ? "No hay citas pendientes por ahora."
+                  : "Aún no hay citas en el historial."}
+              </p>
+              <p className="mt-1 text-xs text-neutral-400">
+                {vista === "pendientes"
+                  ? "Las citas que confirmes o canceles pasarán automáticamente al Historial."
+                  : "Aquí aparecerán las citas aprobadas o canceladas."}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {citasFiltradas.map((cita) => {
+                const estaOcupada = procesandoId === cita.id;
 
-              return (
-                <article
-                  key={cita.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs transition hover:border-slate-300 hover:shadow-sm"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h2 className="text-base font-bold text-slate-900">
+                return (
+                  <article
+                    key={cita.id}
+                    className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-6 text-left shadow-sm transition-shadow hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-lg font-semibold text-neutral-900">
                           {cita.nombre}
-                        </h2>
-                        <p className="mt-0.5 text-sm font-medium text-pink-700">
-                          {cita.servicio}
-                        </p>
+                        </h3>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${badgeEstado(
+                            cita.estado
+                          )}`}
+                        >
+                          {cita.estado || "Pendiente"}
+                        </span>
                       </div>
 
-                      <span
-                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${badgeEstado(
-                          cita.estado
-                        )}`}
-                      >
-                        {cita.estado || "Pendiente"}
-                      </span>
-                    </div>
+                      <p className="mt-1.5 text-sm leading-relaxed text-neutral-600">
+                        {cita.servicio}
+                      </p>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-                      <span>
-                        <strong className="font-semibold text-slate-800">
-                          Fecha:
-                        </strong>{" "}
-                        {cita.fecha}
-                      </span>
-                      <span className="text-slate-300">•</span>
-                      <span>
-                        <strong className="font-semibold text-slate-800">
-                          Hora:
-                        </strong>{" "}
-                        {cita.hora}
-                      </span>
-                      {cita.telefono && (
-                        <>
-                          <span className="text-slate-300">•</span>
-                          <span>
-                            <strong className="font-semibold text-slate-800">
-                              Tel:
-                            </strong>{" "}
+                      <div className="mt-4 space-y-1 rounded-lg border border-neutral-100 bg-neutral-50 p-3 text-xs text-neutral-600">
+                        <p>
+                          <span className="font-medium text-neutral-800">
+                            Fecha:
+                          </span>{" "}
+                          {cita.fecha || "—"}
+                        </p>
+                        <p>
+                          <span className="font-medium text-neutral-800">
+                            Hora:
+                          </span>{" "}
+                          {cita.hora || "—"}
+                        </p>
+                        {cita.telefono && (
+                          <p>
+                            <span className="font-medium text-neutral-800">
+                              Teléfono:
+                            </span>{" "}
                             {cita.telefono}
-                          </span>
-                        </>
-                      )}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={estaOcupada}
-                      onClick={() => cambiarEstadoCita(cita, "Confirmada")}
-                      className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      {estaOcupada ? "Guardando..." : "Confirmar"}
-                    </button>
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-4">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={estaOcupada}
+                          onClick={() => cambiarEstadoCita(cita, "Confirmada")}
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                        >
+                          {estaOcupada ? "..." : "Confirmar"}
+                        </button>
 
-                    <button
-                      type="button"
-                      disabled={estaOcupada}
-                      onClick={() => cambiarEstadoCita(cita, "Cancelada")}
-                      className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
-                    >
-                      Cancelar
-                    </button>
+                        <button
+                          type="button"
+                          disabled={estaOcupada}
+                          onClick={() => cambiarEstadoCita(cita, "Cancelada")}
+                          className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 disabled:opacity-50"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => abrirWhatsApp(cita)}
-                      className="ml-auto rounded-xl bg-pink-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-pink-700"
-                    >
-                      WhatsApp
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                      <button
+                        type="button"
+                        onClick={() => abrirWhatsApp(cita)}
+                        className="rounded-lg bg-neutral-900 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-neutral-700"
+                      >
+                        WhatsApp
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
