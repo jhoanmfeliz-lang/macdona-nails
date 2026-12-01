@@ -74,24 +74,16 @@ const SERVICIOS: Servicio[] = [
     categoria: 'Uñas naturales',
   },
   {
-    id: 'acrilicas-full',
+    id: 'unas-acrilicas',
     codigo: '02',
-    nombre: 'Uñas Acrílicas Full Set',
+    nombre: 'Uñas Acrílicas',
     descripcion: 'Estructura completa esculpida a medida con acabado equilibrado y resistente.',
     duracion: '90 min',
     categoria: 'Acrílico',
   },
   {
-    id: 'retoque-acrilico',
-    codigo: '03',
-    nombre: 'Retoque de Acrílico',
-    descripcion: 'Relleno de crecimiento, balance de ápice, limado y renovación de esmalte.',
-    duracion: '60 min',
-    categoria: 'Mantenimiento',
-  },
-  {
     id: 'sistema-sin-olor',
-    codigo: '04',
+    codigo: '03',
     nombre: 'Sistema sin olor',
     descripcion: 'Extensiones ligeras y firmes con acabado limpio y sin olor penetrante.',
     duracion: '75 min',
@@ -99,7 +91,7 @@ const SERVICIOS: Servicio[] = [
   },
   {
     id: 'manicure-clasica',
-    codigo: '05',
+    codigo: '04',
     nombre: 'Manicura Clásica',
     descripcion: 'Limpieza de cutícula, limado preciso, hidratación y esmaltado tradicional.',
     duracion: '40 min',
@@ -107,7 +99,7 @@ const SERVICIOS: Servicio[] = [
   },
   {
     id: 'pedicure-spa',
-    codigo: '06',
+    codigo: '05',
     nombre: 'Pedicura Spa',
     descripcion: 'Cuidado integral de pies con exfoliación suave, limpieza e hidratación.',
     duracion: '60 min',
@@ -115,7 +107,7 @@ const SERVICIOS: Servicio[] = [
   },
   {
     id: 'pedicure-gel',
-    codigo: '07',
+    codigo: '06',
     nombre: 'Pedicura en Gel',
     descripcion: 'Limpieza y acondicionamiento de pies con esmaltado en gel de larga duración.',
     duracion: '60 min',
@@ -123,7 +115,7 @@ const SERVICIOS: Servicio[] = [
   },
   {
     id: 'diseno-nail-art',
-    codigo: '08',
+    codigo: '07',
     nombre: 'Diseño / Nail Art',
     descripcion: 'Detalles sobrios, francesas, líneas finas o acabados personalizados.',
     duracion: '30 min',
