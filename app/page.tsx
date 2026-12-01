@@ -129,14 +129,6 @@ const SERVICIOS: Servicio[] = [
     duracion: '30 min',
     categoria: 'Detalle',
   },
-  {
-    id: 'retiro-unas',
-    codigo: '09',
-    nombre: 'Retiro Seguro de Uñas',
-    descripcion: 'Remoción controlada de acrílico o gel cuidando la lámina natural.',
-    duracion: '30 min',
-    categoria: 'Cuidado',
-  },
 ];
 
 function horaAMinutos(horaStr: string): number {
